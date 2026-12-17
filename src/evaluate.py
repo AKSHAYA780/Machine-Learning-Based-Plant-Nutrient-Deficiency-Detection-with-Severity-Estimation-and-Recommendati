@@ -32,7 +32,7 @@ def _use_agg() -> None:
 
 def _best_per_classifier(results: pd.DataFrame, classifiers: list[str]) -> pd.DataFrame:
     ordered = results.sort_values(
-        ["test_macro_f1", "cv_accuracy_mean"],
+        ["cv_macro_f1_mean", "cv_accuracy_mean"],
         ascending=[False, False],
         na_position="last",
     )
@@ -50,11 +50,11 @@ def _save_heatmap(results: pd.DataFrame, cfg: dict, source: str) -> Path:
 
     selectors = list(cfg["feature_selection"]["selectors"])
     classifiers = list(cfg["classifiers"])
-    pivot = results.pivot(index="selector", columns="classifier", values="test_accuracy")
+    pivot = results.pivot(index="selector", columns="classifier", values="cv_accuracy_mean")
     pivot = pivot.reindex(index=selectors, columns=classifiers)
     figure, axis = plt.subplots(figsize=(11, 4.8))
     sns.heatmap(pivot, annot=True, fmt=".3f", cmap="YlGn", vmin=0, vmax=1, ax=axis)
-    axis.set_title("Test accuracy by selector and classifier")
+    axis.set_title("Cross-validated training accuracy by selector and classifier")
     axis.set_xlabel("Classifier")
     axis.set_ylabel("Selector")
     if source == "dummy":

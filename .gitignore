@@ -4,3 +4,11 @@ venv/
 __pycache__/
 .vscode/
 .DS_Store
+# Downloaded data, local caches, credentials, and generated artifacts
+/data/raw/
+/data/processed/
+/outputs/
+/kaggle.json
+*.joblib
+*.pkl
+*.zip

@@ -71,6 +71,12 @@ def predict_image(image: str | Path | np.ndarray, cfg: dict | None = None) -> di
     cleaned, mask = preprocess(bgr, cfg)
     vector = extract_feature_vector(cleaned, mask, cfg)
     expected = list(bundle.get("feature_names") or [])
+    from src.features import feature_names
+    if expected and feature_names(cfg) != expected:
+        raise RuntimeError(
+            "The saved model feature layout differs from the current configuration. "
+            "Retrain with python -m src.train before predicting."
+        )
     if expected and vector.shape[0] != len(expected):
         raise RuntimeError(
             f"This image produced {vector.shape[0]} features but the model expects {len(expected)}."

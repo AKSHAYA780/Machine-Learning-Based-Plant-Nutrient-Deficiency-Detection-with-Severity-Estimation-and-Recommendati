@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from src.common import CLASS_ORDER, ensure_dir, imread_bgr, load_config, path_from_key
+from src.common import CLASS_ORDER, ensure_dir, image_path, imread_bgr, load_config, path_from_key
 from src.preprocessing import preprocess
 
 
@@ -67,9 +67,11 @@ def estimate_severity(
     leaf_pixels = int(np.count_nonzero(mask))
     affected = affected_mask(image, mask, cfg)
     if leaf_pixels == 0:
-        ratio = 0.0
-    else:
-        ratio = float(np.count_nonzero(affected)) / float(leaf_pixels)
+        raise ValueError(
+            "Leaf segmentation returned an empty mask. Use a well-lit leaf photo "
+            "with a contrasting background; severity cannot be estimated."
+        )
+    ratio = float(np.count_nonzero(affected)) / float(leaf_pixels)
     label = severity_from_ratio(ratio, predicted_class, cfg)
     return label, ratio, severity_overlay(image, affected)
 
@@ -108,7 +110,7 @@ def save_severity_samples(cfg: dict | None = None, limit: int = 6) -> Path | Non
     for axis in axes.ravel():
         axis.axis("off")
     for axis, row in zip(axes.ravel(), chosen):
-        image = imread_bgr(cfg["_root"] / row["path"])
+        image = imread_bgr(image_path(cfg, row["path"]))
         if image is None:
             continue
         cleaned, mask = preprocess(image, cfg)

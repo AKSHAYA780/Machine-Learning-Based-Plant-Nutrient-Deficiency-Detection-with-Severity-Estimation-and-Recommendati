@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import os
 from pathlib import Path
 
 import numpy as np
@@ -31,7 +32,12 @@ DUMMY_BANNER = (
 
 
 def load_config(path: Path | None = None) -> dict:
-    """Load config.yaml and attach the repository root."""
+    """Load local environment settings and config.yaml, then attach repository root."""
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(ROOT / ".env", override=False)
+    except ImportError:
+        pass
     cfg_path = path or (ROOT / "config.yaml")
     with cfg_path.open("r", encoding="utf-8") as handle:
         cfg = yaml.safe_load(handle)
@@ -40,11 +46,19 @@ def load_config(path: Path | None = None) -> dict:
 
 
 def abs_path(cfg: dict, relative: str | Path) -> Path:
-    """Resolve a config-relative path against the repository root."""
-    return cfg["_root"] / Path(relative)
+    """Resolve absolute paths unchanged and relative paths against the repository root."""
+    path = Path(relative).expanduser()
+    return path if path.is_absolute() else cfg["_root"] / path
 
 
 def path_from_key(cfg: dict, key: str) -> Path:
+    if key == "raw_dir" and cfg.get("_raw_dir"):
+        return Path(cfg["_raw_dir"]).expanduser()
+    if key == "raw_dir" and os.environ.get("PLANTNUTRIAI_RAW_DIR"):
+        return Path(os.environ["PLANTNUTRIAI_RAW_DIR"]).expanduser()
+    if key == "raw_dir" and (os.environ.get("KAGGLE_DATASET_SLUG") or os.environ.get("KAGGLE_DATASET")):
+        from src.kaggle_data import dataset_cache_dir
+        return dataset_cache_dir(os.environ.get("KAGGLE_DATASET_SLUG") or os.environ["KAGGLE_DATASET"])
     return abs_path(cfg, cfg["paths"][key])
 
 
@@ -92,3 +106,8 @@ def read_data_source(cfg: dict) -> str:
     if not flag.is_file():
         return "unknown"
     return flag.read_text(encoding="utf-8").splitlines()[0].strip() or "unknown"
+
+
+def image_path(cfg: dict, relative: str | Path) -> Path:
+    """Resolve a dataset-relative image path, including external Kaggle cache paths."""
+    return path_from_key(cfg, "raw_dir") / Path(relative)

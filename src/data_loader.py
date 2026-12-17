@@ -74,43 +74,54 @@ def raw_has_images(raw_dir: Path) -> bool:
     return False
 
 
-def scan_raw(raw_dir: Path, cfg: dict) -> tuple[list[dict], list[str]]:
-    """Walk crop/class folders. Unmapped class folders are skipped, not fatal."""
+def scan_raw(raw_dir: Path, cfg: dict, crop_override: str | None = None) -> tuple[list[dict], list[str]]:
+    """Find canonical class folders recursively, supporting crop/class and class-only datasets."""
     records: list[dict] = []
     unmapped: list[str] = []
     if not raw_dir.exists():
         return records, unmapped
 
-    for crop_dir in sorted(path for path in raw_dir.iterdir() if path.is_dir()):
-        loose = [
-            path
-            for path in crop_dir.iterdir()
+    class_dirs = []
+    for directory in sorted(path for path in raw_dir.rglob("*") if path.is_dir()):
+        label = canonical_class(directory.name, cfg)
+        if label is not None:
+            class_dirs.append((directory, label))
+
+    if not class_dirs:
+        print(f"WARNING: no supported nutrient-class folders found in {raw_dir}; skipping this dataset.")
+        return records, [raw_dir.as_posix()]
+
+    for class_dir, label in class_dirs:
+        crop_name = crop_override.lower() if crop_override and crop_override.lower() != "multi_crop" else ""
+        if not crop_name:
+            known_crops = {"banana", "wheat", "rice", "tomato", "eggplant", "cucumber",
+                           "bitter_gourd", "snake_gourd", "ridge_gourd", "ash_gourd",
+                           "bottle_gourd", "coffee", "groundnut"}
+            for parent in class_dir.parents:
+                if parent == raw_dir:
+                    break
+                token = re.sub(r"[^a-z]+", "_", parent.name.lower()).strip("_")
+                if token in known_crops:
+                    crop_name = token
+                    break
+            if not crop_name:
+                crop_name = "unspecified"
+        image_paths = sorted(
+            path for path in class_dir.rglob("*")
             if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
-        ]
-        if loose:
-            print(
-                f"WARNING: {len(loose)} image(s) directly under {crop_dir.name}/ "
-                "have no class folder and were skipped."
-            )
-        for class_dir in sorted(path for path in crop_dir.iterdir() if path.is_dir()):
-            label = canonical_class(class_dir.name, cfg)
-            if label is None:
-                rel = f"{crop_dir.name}/{class_dir.name}"
-                unmapped.append(rel)
-                print(f"WARNING: unmapped class folder skipped: {rel}")
-                continue
-            for image_path in sorted(class_dir.rglob("*")):
-                if not image_path.is_file() or image_path.suffix.lower() not in IMAGE_EXTENSIONS:
-                    continue
-                records.append(
-                    {
-                        "path": image_path.relative_to(cfg["_root"]).as_posix(),
-                        "abs_path": image_path,
-                        "crop": crop_dir.name.lower(),
-                        "label": label,
-                        "class_folder": class_dir.name,
-                    }
-                )
+        )
+        if not image_paths:
+            unmapped.append(class_dir.relative_to(raw_dir).as_posix())
+            print(f"WARNING: class folder contains no supported images: {class_dir}")
+            continue
+        for image_path in image_paths:
+            records.append({
+                "path": image_path.as_posix(),
+                "abs_path": image_path,
+                "crop": crop_name,
+                "label": label,
+                "class_folder": class_dir.name,
+            })
     return records, unmapped
 
 
@@ -193,14 +204,33 @@ def stratified_split(frame: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     return split
 
 
-def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = True) -> pd.DataFrame:
+def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = False) -> pd.DataFrame:
     """Scan data/raw, optionally synthesise a dummy set, and write outputs/split.csv."""
     cfg = cfg or load_config()
     set_seed(int(cfg["seed"]))
-    raw_dir = path_from_key(cfg, "raw_dir")
+    import os
+    configured = cfg.get("datasets") or {}
+    env_slug = os.environ.get("KAGGLE_DATASET_SLUG") or os.environ.get("KAGGLE_DATASET")
+    dataset_roots: list[tuple[str | None, Path]] = []
+    if env_slug:
+        from src.kaggle_data import fetch_kaggle_dataset
+        dataset_roots.append((None, fetch_kaggle_dataset(env_slug)))
+        source = "kaggle"
+        detail = f"Dataset fetched through Kaggle API: {env_slug}."
+    elif configured:
+        from src.kaggle_data import fetch_configured_datasets
+        fetched = fetch_configured_datasets(cfg)
+        dataset_roots = [(crop or None, root) for _key, crop, root in fetched]
+        source = "kaggle"
+        detail = "Multiple crop datasets fetched through Kaggle API: " + ", ".join(
+            str(root) for _crop, root in dataset_roots
+        )
+    else:
+        dataset_roots.append((None, path_from_key(cfg, "raw_dir")))
+        source = "real"
+        detail = f"Images loaded from {dataset_roots[0][1].as_posix()}."
+    raw_dir = dataset_roots[0][1]
     marker = raw_dir / "DUMMY_MARKER.txt"
-    source = "real"
-    detail = f"Images loaded from {raw_dir.as_posix()}."
 
     if marker.is_file():
         source = "dummy"
@@ -209,9 +239,13 @@ def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = True) -> pd.Dat
             "DUMMY DATA - DO NOT REPORT."
         )
         print(DUMMY_BANNER)
-    elif not raw_has_images(raw_dir):
+    elif not any(raw_has_images(root) for _crop, root in dataset_roots):
         if not allow_dummy:
-            raise FileNotFoundError(f"No images under {raw_dir} and dummy generation is disabled.")
+            raise FileNotFoundError(
+                "No labelled leaf images found. Set KAGGLE_DATASET_SLUG=owner/dataset "
+                "and Kaggle credentials, or set PLANTNUTRIAI_RAW_DIR to an existing dataset. "
+                "Dummy data is disabled by default."
+            )
         print(DUMMY_BANNER)
         from scripts.make_dummy_data import generate_dummy_dataset
 
@@ -221,7 +255,14 @@ def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = True) -> pd.Dat
         print(DUMMY_BANNER)
 
     write_data_source(cfg, source, detail)
-    records, _unmapped = scan_raw(raw_dir, cfg)
+    records: list[dict] = []
+    for crop_override, dataset_root in dataset_roots:
+        if (dataset_root / "DUMMY_MARKER.txt").is_file():
+            continue
+        dataset_records, _unmapped = scan_raw(dataset_root, cfg, crop_override=crop_override)
+        for record in dataset_records:
+            record["dataset"] = dataset_root.name
+        records.extend(dataset_records)
     kept, skipped = drop_unreadable(records, cfg)
     if not kept:
         raise RuntimeError(
@@ -237,14 +278,14 @@ def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = True) -> pd.Dat
     split = stratified_split(frame, cfg)
     split_path = path_from_key(cfg, "split_csv")
     ensure_dir(split_path.parent)
-    columns = ["path", "crop", "label", "split", "class_folder"]
+    columns = ["path", "crop", "label", "split", "class_folder", "dataset"]
     split[columns].to_csv(split_path, index=False)
     print(f"\nWrote {split_path.as_posix()} ({len(split)} rows, source={source}).")
     return split
 
 
 def main() -> None:
-    prepare_dataset(load_config(), allow_dummy=True)
+    prepare_dataset(load_config(), allow_dummy=False)
 
 
 if __name__ == "__main__":

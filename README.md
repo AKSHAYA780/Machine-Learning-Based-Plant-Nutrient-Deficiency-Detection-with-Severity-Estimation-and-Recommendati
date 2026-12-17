@@ -1,137 +1,92 @@
-﻿# Machine Learning-Based Plant Nutrient Deficiency Detection with Severity Estimation and Recommendation System
+# PlantNutriAI
 
-**Machine Learning-Based Plant Nutrient Deficiency Detection with Severity Estimation and Recommendation System**
+PlantNutriAI detects six visual leaf categories (Healthy, Nitrogen, Phosphorus, Potassium, Iron and Magnesium), estimates visual severity using a rule-based HSV ratio, and provides agronomic recommendations.
 
-PlantNutriAI is an end-to-end classical machine learning pipeline designed to detect nutrient deficiencies in the leaves, estimate the visual severity of the deficiency, and provide actionable agronomic recommendations.
+## Dataset handling: Kaggle API (no dataset files in Git)
 
----
+The project downloads the dataset on demand into a cache outside the repository. The default cache is:
 
-## Project Overview
+- Windows: `%USERPROFILE%\.cache\plantnutriai\`
+- macOS/Linux: `~/.cache/plantnutriai/`
 
-* **Target Crops:** All Kinds
-* **Target Classes (6):**
-  * `Healthy`
-  * `Nitrogen (N)`
-  * `Phosphorus (P)`
-  * `Potassium (K)`
-  * `Iron (Fe)`
-  * `Magnesium (Mg)`
-* **Methodology:** Classical Computer Vision & Machine Learning (no CNNs or deep learning). Extends the N/P/K handcrafted feature approach of Usmani & Ahmad (JISEM 2025) by adding **Iron (Fe)** and **Magnesium (Mg)** detection, **rule-based HSV severity estimation** (`Mild`, `Moderate`, `Severe`), and a structured **agronomic recommendation engine**.
+Downloaded images, feature caches, trained models and generated outputs are excluded from Git.
 
----
+### 1. Configure Kaggle
 
-## Pipeline Architecture
+1. Create a Kaggle account and accept the dataset's terms/access requirements.
+2. In Kaggle, open Account / Settings and create an API token.
+3. Copy `.env.example` to `.env` and set:
+   - `KAGGLE_API_TOKEN` (recommended current token), or the legacy pair `KAGGLE_USERNAME` and `KAGGLE_KEY`
+   - `KAGGLE_DATASET_SLUG=owner/dataset-slug`
 
-1. **Dataset Loading & Stratified Splitting (`src/data_loader.py`)**
-   * Normalizes inconsistent folder names via an alias map in `config.yaml`.
-   * Filters corrupt/unreadable images and tracks crop metadata.
-   * Generates a stratified 80/20 train/test split (`seed=42`) saved to `outputs/split.csv`.
-2. **Module 1 – Image Preprocessing (`src/preprocessing.py`)**
-   * Resizes images to `256x256` and applies Gaussian + Median denoising.
-   * Segments the leaf region using HSV thresholding, Otsu's binarization, and morphological open/close operations (retaining the largest contour, with fallback to full image if mask area < 5%).
-3. **Module 2 – Handcrafted Feature Extraction (`src/features.py`)**
-   * **Color Features:** Mean, standard deviation, and skewness per channel across RGB, HSV, and CIELAB color spaces (27 features) + an 8-bin Hue histogram.
-   * **Texture Features:** Gray-Level Co-occurrence Matrix (GLCM) properties (`contrast`, `dissimilarity`, `homogeneity`, `energy`, `correlation`, `ASM`) across distances `[1, 2]` averaged over angles `[0°, 45°, 90°, 135°]`, plus uniform Local Binary Patterns (LBP, `P=8, R=1`).
-   * **Shape Features:** 7 log-scaled Hu moments, area ratio, perimeter, aspect ratio, solidity, extent, and circularity.
-   * Caches extracted vectors to `data/processed/features.csv`.
-4. **Module 3 – Feature Selection & Classification (`src/feature_selection.py`, `src/train.py`)**
-   * Evaluates 5 feature selection strategies (`None`, `ANOVA F-test`, `Mutual Information`, `Random Forest Importance`, `RFE with Logistic Regression`) inside leak-free `scikit-learn` pipelines (`StandardScaler -> Selector -> Classifier`).
-   * Trains and compares 8 classifiers: `KNN`, `SVM (RBF)`, `GaussianNB`, `Logistic Regression`, `MLP`, `Random Forest`, `Decision Tree`, and `XGBoost`.
-   * Selects the best pipeline using Test Macro-F1 (tie-broken by 5-fold stratified CV accuracy) and saves it to `outputs/models/best_model.joblib`.
-5. **Module 4 – Evaluation (`src/evaluate.py`)**
-   * Generates overall and per-crop (`banana` vs. `coffee`) metrics, confusion matrices, selector × classifier accuracy heatmaps, per-class precision/recall/F1 tables, and a benchmark comparison against the base paper.
-6. **Module 5 – Severity Estimation (`src/severity.py`)**
-   * Rule-based HSV pixel analysis within the segmented leaf mask to quantify affected tissue (`yellowing`, `purpling`, `browning`) relative to total leaf area (`< 0.15`: **Mild**, `0.15–0.40`: **Moderate**, `> 0.40`: **Severe**).
-7. **Module 6 – Recommendation System (`src/recommend.py`, `knowledge/recommendations.yaml`)**
-   * Maps `(deficiency, severity)` pairs to typical visual symptoms, organic/inorganic nutrient sources, and severity-escalated management advice.
+Do not commit `.env`, `kaggle.json`, or API keys. On hosting platforms, add these as environment secrets instead. The app does not ask users to enter Kaggle credentials.
 
----
+### 2. Install and run
 
-## Repository Structure
+Python 3.10+ is recommended.
 
-```text
-plantnutriai/
-├── config.yaml                     # Central configuration (paths, HSV thresholds, seeds, model params)
-├── requirements.txt                # Python dependencies
-├── README.md                       # Project documentation and setup instructions
-├── PROGRESS.md                     # Review milestone status (50% completed vs. remaining scope)
-├── data/
-│   ├── raw/                        # Input dataset: data/raw/<crop>/<class_folder>/*.jpg|png
-│   └── processed/                  # Cached extracted features (features.csv)
-├── knowledge/
-│   └── recommendations.yaml        # Domain knowledge base keyed by deficiency x severity
-├── src/
-│   ├── common.py                   # Shared config, seeding, and path utilities
-│   ├── data_loader.py              # Folder alias normalization & stratified 80/20 split
-│   ├── preprocessing.py            # Resizing, denoising, HSV+Otsu leaf segmentation
-│   ├── features.py                 # Color, GLCM/LBP texture, and Hu moment shape extraction
-│   ├── feature_selection.py        # ANOVA, MI, RF importance, and RFE selectors
-│   ├── train.py                    # Pipeline grid evaluation, 5-fold CV, best model export
-│   ├── evaluate.py                 # Metrics tables, confusion matrix, heatmaps, per-crop reports
-│   ├── severity.py                 # Rule-based HSV severity ratio & overlay generator
-│   ├── recommend.py                # Knowledge-base lookup and validation
-│   └── predict.py                  # End-to-end single-image inference & CLI
-├── app/
-│   └── streamlit_app.py            # Interactive web dashboard for leaf diagnosis
-├── scripts/
-│   ├── make_dummy_data.py          # Synthetic leaf generator for pipeline verification
-│   └── export_review_content.py    # Exports formatted tables and summaries for review slides
-├── tests/
-│   ├── test_features.py            # Unit tests for feature extraction stability & NaN checks
-│   ├── test_severity.py            # Unit tests for severity threshold boundaries
-│   └── test_recommend.py           # Unit tests for recommendation lookup & error handling
-└── outputs/
-    ├── split.csv                   # Train/test split manifest
-    ├── figures/                    # Generated plots, overlays, confusion matrices, heatmaps
-    ├── models/                     # Saved best_model.joblib artifact
-    └── tables/                     # CSV performance reports
-
-## Setup & Installation
-
-### 1. Prerequisites
-* Python **3.10+**
-
-### 2. Install Dependencies
 ```bash
 python -m venv .venv
-source .venv/bin/activate        # On Windows: .venv\Scripts\activate
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# macOS/Linux:
+source .venv/bin/activate
+
 pip install -r requirements.txt
+```
 
-data/raw/
-├── banana/
-│   ├── Healthy/
-│   ├── Nitrogen/
-│   ├── Phosphorus/
-│   ├── Potassium/
-│   ├── Iron/
-│   └── Magnesium/
-└── coffee/
-    └── ...
+The application loads the untracked `.env` file automatically. On deployment, configure the same values as environment secrets, then run:
 
-    python -m scripts.make_dummy_data
-
-    # 1. Build dataset manifest & 80/20 stratified split
-python -m src.data_loader
-
-# 2. Generate preprocessing sample grid
-python -m src.preprocessing
-
-# 3. Extract and cache handcrafted features
-python -m src.features
-
-# 4. Train & compare all feature selector x classifier combinations
-python -m src.train
-
-# 5. Generate evaluation tables, heatmaps & confusion matrices
-python -m src.evaluate
-
-# 6. Generate sample severity overlays
-python -m src.severity
-
-# 7. Export slide-ready review content
-python -m scripts.export_review_content
-
-python -m src.predict --image path/to/leaf.jpg
-
+```bash
+python -m scripts.run_pipeline
 streamlit run app/streamlit_app.py
+```
+
+The pipeline downloads/unzips the Kaggle dataset only when the cache is missing, creates the split, extracts features, compares pipelines using training-only stratified cross-validation, selects the winner, and evaluates it once on the untouched test split.
+
+### 3. Expected dataset layout
+
+The loader supports class folders nested under crop folders, for example:
+
+```text
+dataset/
+  banana/
+    Healthy/
+    Nitrogen/
+    Phosphorus/
+    Potassium/
+    Iron/
+    Magnesium/
+  coffee/
+    Healthy/
+    Nitrogen/
+    Phosphorus/
+    Potassium/
+    Iron/
+    Magnesium/
+```
+
+It also supports a dataset containing class folders directly under its root. Class folder names are matched using aliases in `config.yaml`. Unrecognised folders are skipped with warnings. The configured sources are banana, wheat, rice and EarlyNSD. Datasets contribute only folders that map to the six supported labels; disease/pest labels are ignored. The Banana source contains additional nutrient classes (boron, calcium, manganese, sulphur and zinc) which are intentionally excluded from the current six-class model. Wheat contributes healthy/control and nitrogen-deficiency labels; leaf rust is excluded. EarlyNSD contributes healthy, nitrogen and potassium classes. OLID-I is registered but disabled because its 57 classes include multi-label nutrient combinations and pest categories; a dedicated multi-label parser is needed before it can be used safely. Groundnut remains disabled because no verified nutrient-deficiency dataset has been selected. Actual folder structures and rice labels are validated at download time; do not treat a configured URL as proof that its labels are compatible.
+
+### 4. Optional existing dataset folder
+
+Instead of Kaggle, set `PLANTNUTRIAI_RAW_DIR` to a directory that already contains the expected folder structure. This directory is read in place and is not copied into the repository.
+
+### 5. Development commands
+
+```bash
+python -m src.data_loader
+python -m src.features
+python -m src.train
+python -m src.evaluate
+python -m src.predict --image path/to/leaf.jpg
 pytest -v
+```
+
+Synthetic data is never generated automatically. For a clearly labelled local smoke test only, run `python -m scripts.make_dummy_data` explicitly.
+
+## Important limitations
+
+- Severity is a visual, rule-based estimate from non-green pixels, not a trained severity model or a laboratory nutrient measurement.
+- A leaf image alone cannot confirm a nutrient deficiency. Similar symptoms can have different causes; confirm with soil/tissue testing and local agricultural guidance.
+- Model quality depends on the chosen dataset's labels, crop coverage, image quality and independent test data.
