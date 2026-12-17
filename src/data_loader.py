@@ -193,14 +193,23 @@ def stratified_split(frame: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     return split
 
 
-def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = True) -> pd.DataFrame:
+def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = False) -> pd.DataFrame:
     """Scan data/raw, optionally synthesise a dummy set, and write outputs/split.csv."""
     cfg = cfg or load_config()
     set_seed(int(cfg["seed"]))
     raw_dir = path_from_key(cfg, "raw_dir")
+    import os
+    kaggle_slug = os.environ.get("KAGGLE_DATASET_SLUG") or os.environ.get("KAGGLE_DATASET")
+    if kaggle_slug:
+        from src.kaggle_data import fetch_kaggle_dataset
+        raw_dir = fetch_kaggle_dataset(kaggle_slug)
+        cfg["_raw_dir"] = str(raw_dir)
+        source = "kaggle"
+        detail = f"Dataset fetched through Kaggle API: {kaggle_slug}."
+    else:
+        source = "real"
+        detail = f"Images loaded from {raw_dir.as_posix()}."
     marker = raw_dir / "DUMMY_MARKER.txt"
-    source = "real"
-    detail = f"Images loaded from {raw_dir.as_posix()}."
 
     if marker.is_file():
         source = "dummy"
@@ -211,7 +220,11 @@ def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = True) -> pd.Dat
         print(DUMMY_BANNER)
     elif not raw_has_images(raw_dir):
         if not allow_dummy:
-            raise FileNotFoundError(f"No images under {raw_dir} and dummy generation is disabled.")
+            raise FileNotFoundError(
+                "No labelled leaf images found. Set KAGGLE_DATASET_SLUG=owner/dataset "
+                "and Kaggle credentials, or set PLANTNUTRIAI_RAW_DIR to an existing dataset. "
+                "Dummy data is disabled by default."
+            )
         print(DUMMY_BANNER)
         from scripts.make_dummy_data import generate_dummy_dataset
 
@@ -244,7 +257,7 @@ def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = True) -> pd.Dat
 
 
 def main() -> None:
-    prepare_dataset(load_config(), allow_dummy=True)
+    prepare_dataset(load_config(), allow_dummy=False)
 
 
 if __name__ == "__main__":
