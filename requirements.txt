@@ -11,5 +11,5 @@ pyyaml
 tqdm
 streamlit
 pytest
-kaggle
+kagglehub
 python-dotenv
