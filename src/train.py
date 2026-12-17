@@ -250,6 +250,7 @@ def run_training(cfg: dict | None = None) -> pd.DataFrame:
         **test_metrics,
         "cv_accuracy_mean": float(best["cv_accuracy_mean"]) if pd.notna(best["cv_accuracy_mean"]) else None,
         "cv_macro_f1_mean": float(best["cv_macro_f1_mean"]) if pd.notna(best["cv_macro_f1_mean"]) else None,
+        "cv_macro_f1_mean": float(best["cv_macro_f1_mean"]) if pd.notna(best["cv_macro_f1_mean"]) else None,
         "cv_accuracy_std": float(best["cv_accuracy_std"]) if pd.notna(best["cv_accuracy_std"]) else None,
         "cv_accuracy": str(best["cv_accuracy"]),
         "k": k,
