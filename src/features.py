@@ -15,7 +15,7 @@ import pandas as pd
 from skimage.feature import graycomatrix, graycoprops, local_binary_pattern
 from tqdm import tqdm
 
-from src.common import ensure_dir, imread_bgr, load_config, path_from_key, read_data_source
+from src.common import ensure_dir, image_path, imread_bgr, load_config, path_from_key, read_data_source
 from src.preprocessing import preprocess, save_preprocessing_samples
 
 
@@ -210,7 +210,7 @@ def _cache_is_current(cache: pd.DataFrame, split: pd.DataFrame, names: list[str]
 
 
 def _file_stamp(root: Path, relative: str) -> tuple[int, int]:
-    file_path = root / relative
+    file_path = image_path({"_root": root, "paths": {"raw_dir": "data/raw"}}, relative)
     stat = file_path.stat()
     return int(stat.st_mtime_ns), int(stat.st_size)
 
@@ -224,7 +224,7 @@ def extract_all(cfg: dict | None = None) -> pd.DataFrame:
 
         prepare_dataset(cfg)
     split = pd.read_csv(split_path)
-    stamps = [_file_stamp(cfg["_root"], path) for path in split["path"]]
+    stamps = [_file_stamp(path_from_key(cfg, "raw_dir"), path) for path in split["path"]]
     split = split.copy()
     split["mtime_ns"] = [stamp[0] for stamp in stamps]
     split["size"] = [stamp[1] for stamp in stamps]
@@ -245,7 +245,7 @@ def extract_all(cfg: dict | None = None) -> pd.DataFrame:
     source = read_data_source(cfg)
     rows: list[dict] = []
     for record in tqdm(split.to_dict(orient="records"), desc="Extracting features"):
-        image = imread_bgr(cfg["_root"] / record["path"])
+        image = imread_bgr(image_path(cfg, record["path"]))
         if image is None:
             print(f"WARNING: unreadable during feature extraction, skipped: {record['path']}")
             continue
