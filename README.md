@@ -16,8 +16,7 @@ Downloaded images, feature caches, trained models and generated outputs are excl
 1. Create a Kaggle account and accept the dataset's terms/access requirements.
 2. In Kaggle, open Account / Settings and create an API token.
 3. Copy `.env.example` to `.env` and set:
-   - `KAGGLE_USERNAME`
-   - `KAGGLE_KEY`
+   - `KAGGLE_API_TOKEN` (recommended current token), or the legacy pair `KAGGLE_USERNAME` and `KAGGLE_KEY`
    - `KAGGLE_DATASET_SLUG=owner/dataset-slug`
 
 Do not commit `.env`, `kaggle.json`, or API keys. On hosting platforms, add these as environment secrets instead. The app does not ask users to enter Kaggle credentials.
@@ -36,7 +35,7 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Set the environment variables from `.env` in your terminal or IDE, then run:
+The application loads the untracked `.env` file automatically. On deployment, configure the same values as environment secrets, then run:
 
 ```bash
 python -m scripts.run_pipeline
