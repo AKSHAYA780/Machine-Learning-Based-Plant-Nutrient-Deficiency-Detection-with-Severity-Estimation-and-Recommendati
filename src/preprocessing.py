@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from src.common import CLASS_ORDER, ensure_dir, imread_bgr, load_config, path_from_key
+from src.common import CLASS_ORDER, ensure_dir, image_path, imread_bgr, load_config, path_from_key
 
 
 def resize_image(image: np.ndarray, size: int) -> np.ndarray:
@@ -155,7 +155,7 @@ def save_preprocessing_samples(split_csv: Path, cfg: dict, per_class: int = 2) -
             if sample_index >= len(samples):
                 continue
             record = samples[sample_index]
-            image = imread_bgr(cfg["_root"] / record["path"])
+            image = imread_bgr(image_path(cfg, record["path"]))
             if image is None:
                 continue
             resized = resize_image(image, int(cfg["preprocessing"]["image_size"]))
