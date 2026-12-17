@@ -204,8 +204,7 @@ def run_training(cfg: dict | None = None) -> pd.DataFrame:
             row["cv_accuracy"] = _format_cv(row["cv_accuracy_mean"], row["cv_accuracy_std"])
             rows.append(row)
             print(
-                f"  test macro-F1 {row['test_macro_f1']:.4f}  "
-                f"accuracy {row['test_accuracy']:.4f}  CV {row['cv_accuracy']}"
+                f"  CV macro-F1 {row['cv_macro_f1_mean']:.4f}  CV accuracy {row['cv_accuracy']}"
             )
 
     results = pd.DataFrame(rows)
@@ -250,6 +249,7 @@ def run_training(cfg: dict | None = None) -> pd.DataFrame:
         "classifier": str(best["classifier"]),
         **test_metrics,
         "cv_accuracy_mean": float(best["cv_accuracy_mean"]) if pd.notna(best["cv_accuracy_mean"]) else None,
+        "cv_macro_f1_mean": float(best["cv_macro_f1_mean"]) if pd.notna(best["cv_macro_f1_mean"]) else None,
         "cv_accuracy_std": float(best["cv_accuracy_std"]) if pd.notna(best["cv_accuracy_std"]) else None,
         "cv_accuracy": str(best["cv_accuracy"]),
         "k": k,
@@ -277,7 +277,7 @@ def run_training(cfg: dict | None = None) -> pd.DataFrame:
     joblib.dump(bundle, model_path)
     print(
         f"Best pipeline: {best['selector']} + {best['classifier']} "
-        f"(test macro-F1 {float(best['test_macro_f1']):.4f})."
+        f"(CV macro-F1 {float(best['cv_macro_f1_mean']):.4f}; final test macro-F1 {test_metrics['test_macro_f1']:.4f})."
     )
     print(f"Wrote {model_path.as_posix()}")
 
