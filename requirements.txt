@@ -11,3 +11,4 @@ pyyaml
 tqdm
 streamlit
 pytest
+kaggle
