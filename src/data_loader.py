@@ -75,42 +75,43 @@ def raw_has_images(raw_dir: Path) -> bool:
 
 
 def scan_raw(raw_dir: Path, cfg: dict) -> tuple[list[dict], list[str]]:
-    """Walk crop/class folders. Unmapped class folders are skipped, not fatal."""
+    """Find canonical class folders recursively, supporting crop/class and class-only datasets."""
     records: list[dict] = []
     unmapped: list[str] = []
     if not raw_dir.exists():
         return records, unmapped
 
-    for crop_dir in sorted(path for path in raw_dir.iterdir() if path.is_dir()):
-        loose = [
-            path
-            for path in crop_dir.iterdir()
+    class_dirs = []
+    for directory in sorted(path for path in raw_dir.rglob("*") if path.is_dir()):
+        label = canonical_class(directory.name, cfg)
+        if label is not None:
+            class_dirs.append((directory, label))
+
+    if not class_dirs:
+        raise RuntimeError(
+            f"No recognised nutrient class folders found under {raw_dir}. "
+            "Expected class folders such as Healthy, Nitrogen, Phosphorus, Potassium, Iron, or Magnesium."
+        )
+
+    for class_dir, label in class_dirs:
+        crop_dir = class_dir.parent
+        crop_name = crop_dir.name.lower() if crop_dir != raw_dir else "unspecified"
+        image_paths = sorted(
+            path for path in class_dir.rglob("*")
             if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
-        ]
-        if loose:
-            print(
-                f"WARNING: {len(loose)} image(s) directly under {crop_dir.name}/ "
-                "have no class folder and were skipped."
-            )
-        for class_dir in sorted(path for path in crop_dir.iterdir() if path.is_dir()):
-            label = canonical_class(class_dir.name, cfg)
-            if label is None:
-                rel = f"{crop_dir.name}/{class_dir.name}"
-                unmapped.append(rel)
-                print(f"WARNING: unmapped class folder skipped: {rel}")
-                continue
-            for image_path in sorted(class_dir.rglob("*")):
-                if not image_path.is_file() or image_path.suffix.lower() not in IMAGE_EXTENSIONS:
-                    continue
-                records.append(
-                    {
-                        "path": image_path.relative_to(raw_dir).as_posix(),
-                        "abs_path": image_path,
-                        "crop": crop_dir.name.lower(),
-                        "label": label,
-                        "class_folder": class_dir.name,
-                    }
-                )
+        )
+        if not image_paths:
+            unmapped.append(class_dir.relative_to(raw_dir).as_posix())
+            print(f"WARNING: class folder contains no supported images: {class_dir}")
+            continue
+        for image_path in image_paths:
+            records.append({
+                "path": image_path.relative_to(raw_dir).as_posix(),
+                "abs_path": image_path,
+                "crop": crop_name,
+                "label": label,
+                "class_folder": class_dir.name,
+            })
     return records, unmapped
 
 
