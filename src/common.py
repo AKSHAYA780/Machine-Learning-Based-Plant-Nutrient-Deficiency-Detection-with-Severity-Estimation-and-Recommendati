@@ -40,11 +40,16 @@ def load_config(path: Path | None = None) -> dict:
 
 
 def abs_path(cfg: dict, relative: str | Path) -> Path:
-    """Resolve a config-relative path against the repository root."""
-    return cfg["_root"] / Path(relative)
+    """Resolve absolute paths unchanged and relative paths against the repository root."""
+    path = Path(relative).expanduser()
+    return path if path.is_absolute() else cfg["_root"] / path
 
 
 def path_from_key(cfg: dict, key: str) -> Path:
+    if key == "raw_dir" and cfg.get("_raw_dir"):
+        return Path(cfg["_raw_dir"]).expanduser()
+    if key == "raw_dir" and __import__("os").environ.get("PLANTNUTRIAI_RAW_DIR"):
+        return Path(__import__("os").environ["PLANTNUTRIAI_RAW_DIR"]).expanduser()
     return abs_path(cfg, cfg["paths"][key])
 
 
