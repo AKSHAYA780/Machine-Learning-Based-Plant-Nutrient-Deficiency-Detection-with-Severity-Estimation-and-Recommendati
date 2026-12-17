@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import os
 from pathlib import Path
 
 import numpy as np
@@ -48,8 +49,8 @@ def abs_path(cfg: dict, relative: str | Path) -> Path:
 def path_from_key(cfg: dict, key: str) -> Path:
     if key == "raw_dir" and cfg.get("_raw_dir"):
         return Path(cfg["_raw_dir"]).expanduser()
-    if key == "raw_dir" and __import__("os").environ.get("PLANTNUTRIAI_RAW_DIR"):
-        return Path(__import__("os").environ["PLANTNUTRIAI_RAW_DIR"]).expanduser()
+    if key == "raw_dir" and os.environ.get("PLANTNUTRIAI_RAW_DIR"):
+        return Path(os.environ["PLANTNUTRIAI_RAW_DIR"]).expanduser()
     return abs_path(cfg, cfg["paths"][key])
 
 
@@ -97,3 +98,8 @@ def read_data_source(cfg: dict) -> str:
     if not flag.is_file():
         return "unknown"
     return flag.read_text(encoding="utf-8").splitlines()[0].strip() or "unknown"
+
+
+def image_path(cfg: dict, relative: str | Path) -> Path:
+    """Resolve a dataset-relative image path, including external Kaggle cache paths."""
+    return path_from_key(cfg, "raw_dir") / Path(relative)
