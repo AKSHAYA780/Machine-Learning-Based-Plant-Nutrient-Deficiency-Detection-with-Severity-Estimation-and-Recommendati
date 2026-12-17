@@ -21,7 +21,7 @@ datasets:
   olid_i_multi_crop:
     url: "https://www.kaggle.com/datasets/raiaone/olid-i"
     crop: null
-    enabled: true
+    enabled: false # Multi-label/pest classes require a dedicated label parser; excluded from single-label training for now.
   early_nutrient_stress:
     url: "https://www.kaggle.com/datasets/raiaone/early-nutrient-stress-detection-of-plants"
     crop: multi_crop
@@ -29,6 +29,7 @@ datasets:
   groundnut:
     url: null
     crop: groundnut
+    search_url: "https://www.kaggle.com/search?q=groundnut+leaf+dataset"
     enabled: false
 
 
@@ -70,7 +71,9 @@ classes:
 # Expected crop folder names. Other crop folders are still loaded and reported.
 crops:
   - banana
-  - coffee
+  - wheat
+  - rice
+  - early_nutrient_stress
 
 # Case-insensitive substring aliases. Longer patterns are tried first.
 # Short chemical symbols are matched only as a whole folder token (see exact_aliases).
