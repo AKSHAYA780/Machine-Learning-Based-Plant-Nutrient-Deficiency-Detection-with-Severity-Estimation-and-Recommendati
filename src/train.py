@@ -232,9 +232,9 @@ def run_training(cfg: dict | None = None) -> pd.DataFrame:
     test_predicted = pipeline.predict(x_test)
     test_metrics = {
         "test_accuracy": float(accuracy_score(y_test, test_predicted)),
-        "test_macro_precision": float(precision_score(y_test, test_predicted, average=\"macro\", zero_division=0)),
-        "test_macro_recall": float(recall_score(y_test, test_predicted, average=\"macro\", zero_division=0)),
-        "test_macro_f1": float(f1_score(y_test, test_predicted, average=\"macro\", zero_division=0)),
+        "test_macro_precision": float(precision_score(y_test, test_predicted, average="macro", zero_division=0)),
+        "test_macro_recall": float(recall_score(y_test, test_predicted, average="macro", zero_division=0)),
+        "test_macro_f1": float(f1_score(y_test, test_predicted, average="macro", zero_division=0)),
     }
     winner_mask = (
         (results["selector"] == str(best["selector"])) &
@@ -249,7 +249,6 @@ def run_training(cfg: dict | None = None) -> pd.DataFrame:
         "classifier": str(best["classifier"]),
         **test_metrics,
         "cv_accuracy_mean": float(best["cv_accuracy_mean"]) if pd.notna(best["cv_accuracy_mean"]) else None,
-        "cv_macro_f1_mean": float(best["cv_macro_f1_mean"]) if pd.notna(best["cv_macro_f1_mean"]) else None,
         "cv_macro_f1_mean": float(best["cv_macro_f1_mean"]) if pd.notna(best["cv_macro_f1_mean"]) else None,
         "cv_accuracy_std": float(best["cv_accuracy_std"]) if pd.notna(best["cv_accuracy_std"]) else None,
         "cv_accuracy": str(best["cv_accuracy"]),
