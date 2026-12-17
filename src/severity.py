@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from src.common import CLASS_ORDER, ensure_dir, imread_bgr, load_config, path_from_key
+from src.common import CLASS_ORDER, ensure_dir, image_path, imread_bgr, load_config, path_from_key
 from src.preprocessing import preprocess
 
 
@@ -108,7 +108,7 @@ def save_severity_samples(cfg: dict | None = None, limit: int = 6) -> Path | Non
     for axis in axes.ravel():
         axis.axis("off")
     for axis, row in zip(axes.ravel(), chosen):
-        image = imread_bgr(cfg["_root"] / row["path"])
+        image = imread_bgr(image_path(cfg, row["path"]))
         if image is None:
             continue
         cleaned, mask = preprocess(image, cfg)
