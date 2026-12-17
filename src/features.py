@@ -210,7 +210,7 @@ def _cache_is_current(cache: pd.DataFrame, split: pd.DataFrame, names: list[str]
 
 
 def _file_stamp(root: Path, relative: str) -> tuple[int, int]:
-    file_path = image_path({"_root": root, "paths": {"raw_dir": "data/raw"}}, relative)
+    file_path = root / relative
     stat = file_path.stat()
     return int(stat.st_mtime_ns), int(stat.st_size)
 
