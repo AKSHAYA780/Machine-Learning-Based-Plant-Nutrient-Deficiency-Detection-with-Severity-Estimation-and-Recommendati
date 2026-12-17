@@ -48,13 +48,13 @@ def main() -> None:
         "Severity is a rule-based estimate from the share of non-green pixels "
         "inside the leaf. It is not a trained severity model."
     )
-    st.sidebar.caption("Crops: banana and coffee. Classical features and classifiers only.")
+    st.sidebar.caption("Configured sources: banana, wheat, rice and early nutrient-stress crops. Only supported nutrient labels are trained; pest labels are excluded.")
     if source == "dummy":
         st.sidebar.error("DUMMY DATA - DO NOT REPORT. The saved model was fit on synthetic leaves.")
 
     st.title("Plant nutrient deficiency check")
     st.write(
-        "Upload one banana or coffee leaf. The app predicts a deficiency class, "
+         "Upload a leaf image from a supported crop. The app predicts a deficiency class, "
         "estimates severity from leaf colour, and shows a corrective note."
     )
 
