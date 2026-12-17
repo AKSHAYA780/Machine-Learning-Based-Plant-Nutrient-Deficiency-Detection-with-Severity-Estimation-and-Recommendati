@@ -32,5 +32,5 @@ def fetch_kaggle_dataset(slug: str) -> Path:
             "Kaggle download failed. Verify KAGGLE_DATASET_SLUG, KAGGLE_API_TOKEN "
             "(or legacy KAGGLE_USERNAME/KAGGLE_KEY), internet access and dataset permissions. Original error: " + str(exc)
         ) from exc
-    marker.write_text(slug + "\\n", encoding="utf-8")
+    marker.write_text(slug + "\n", encoding="utf-8")
     return destination
