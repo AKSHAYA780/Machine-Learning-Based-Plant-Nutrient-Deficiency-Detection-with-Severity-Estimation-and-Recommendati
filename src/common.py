@@ -32,7 +32,12 @@ DUMMY_BANNER = (
 
 
 def load_config(path: Path | None = None) -> dict:
-    """Load config.yaml and attach the repository root."""
+    """Load local environment settings and config.yaml, then attach repository root."""
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(ROOT / ".env", override=False)
+    except ImportError:
+        pass
     cfg_path = path or (ROOT / "config.yaml")
     with cfg_path.open("r", encoding="utf-8") as handle:
         cfg = yaml.safe_load(handle)
