@@ -12,3 +12,4 @@ tqdm
 streamlit
 pytest
 kaggle
+python-dotenv
