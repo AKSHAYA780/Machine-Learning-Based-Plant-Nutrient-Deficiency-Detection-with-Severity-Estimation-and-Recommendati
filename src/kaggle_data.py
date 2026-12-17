@@ -4,16 +4,16 @@ import os
 import re
 from pathlib import Path
 
-def dataset_cache_dir(slug: str) -> Path:
-    safe = re.sub(r"[^A-Za-z0-9_.-]+", "__", slug.strip())
+def dataset_cache_dir(slug: str, dataset_key: str | None = None) -> Path:
+    safe = re.sub(r"[^A-Za-z0-9_.-]+", "__", (dataset_key or slug).strip())
     home = Path(os.environ.get("PLANTNUTRIAI_DATA_HOME", Path.home() / ".cache" / "plantnutriai"))
     return home / safe
 
-def fetch_kaggle_dataset(slug: str) -> Path:
+def fetch_kaggle_dataset(slug: str, dataset_key: str | None = None) -> Path:
     """Fetch a Kaggle dataset using credentials supplied through environment variables."""
     if "/" not in slug or not all(slug.split("/", 1)):
         raise ValueError("KAGGLE_DATASET_SLUG must use Kaggle format owner/dataset-slug.")
-    destination = dataset_cache_dir(slug)
+    destination = dataset_cache_dir(slug, dataset_key)
     destination.mkdir(parents=True, exist_ok=True)
     marker = destination / ".kaggle_download_complete"
     extensions = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
@@ -34,3 +34,26 @@ def fetch_kaggle_dataset(slug: str) -> Path:
         ) from exc
     marker.write_text(slug + "\n", encoding="utf-8")
     return destination
+
+
+def fetch_configured_datasets(cfg: dict) -> list[tuple[str, str, Path]]:
+    """Download each enabled Kaggle dataset to an external per-dataset cache."""
+    import re
+
+    configured = cfg.get("datasets") or {}
+    selected: list[tuple[str, str, Path]] = []
+    for key, item in configured.items():
+        if not isinstance(item, dict) or not item.get("enabled", False):
+            continue
+        url = item.get("url")
+        if not url:
+            continue
+        match = re.search(r"kaggle\\.com/(?:datasets/)?([^/]+/[^/?#]+)", str(url))
+        if not match:
+            raise ValueError(f"Invalid Kaggle dataset URL for '{key}': {url}")
+        slug = match.group(1).rstrip("/")
+        root = fetch_kaggle_dataset(slug, dataset_key=str(key))
+        selected.append((str(key), str(item.get("crop") or ""), root))
+    if not selected:
+        raise RuntimeError("No enabled Kaggle datasets are configured. Add at least one valid datasets.<name>.url.")
+    return selected
