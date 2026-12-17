@@ -67,9 +67,11 @@ def estimate_severity(
     leaf_pixels = int(np.count_nonzero(mask))
     affected = affected_mask(image, mask, cfg)
     if leaf_pixels == 0:
-        ratio = 0.0
-    else:
-        ratio = float(np.count_nonzero(affected)) / float(leaf_pixels)
+        raise ValueError(
+            "Leaf segmentation returned an empty mask. Use a well-lit leaf photo "
+            "with a contrasting background; severity cannot be estimated."
+        )
+    ratio = float(np.count_nonzero(affected)) / float(leaf_pixels)
     label = severity_from_ratio(ratio, predicted_class, cfg)
     return label, ratio, severity_overlay(image, affected)
 
