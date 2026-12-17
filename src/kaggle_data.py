@@ -20,13 +20,16 @@ def fetch_kaggle_dataset(slug: str, dataset_key: str | None = None) -> Path:
     if marker.is_file() and any(p.suffix.lower() in extensions for p in destination.rglob("*")):
         return destination
     try:
-        from kaggle.api.kaggle_api_extended import KaggleApi
+        import kagglehub
     except ImportError as exc:
-        raise RuntimeError("Kaggle package missing. Install dependencies from requirements.txt.") from exc
+        raise RuntimeError("KaggleHub package missing. Install dependencies from requirements.txt.") from exc
     try:
-        api = KaggleApi()
-        api.authenticate()
-        api.dataset_download_files(slug, path=str(destination), unzip=True, quiet=False)
+        cache_home = os.environ.get("PLANTNUTRIAI_DATA_HOME")
+        if cache_home:
+            os.environ["KAGGLEHUB_CACHE"] = str(Path(cache_home).expanduser() / "kagglehub")
+        downloaded = Path(kagglehub.dataset_download(slug))
+        if downloaded.resolve() != destination.resolve():
+            return downloaded
     except Exception as exc:
         raise RuntimeError(
             "Kaggle download failed. Verify KAGGLE_DATASET_SLUG, KAGGLE_API_TOKEN "
@@ -48,7 +51,7 @@ def fetch_configured_datasets(cfg: dict) -> list[tuple[str, str, Path]]:
         url = item.get("url")
         if not url:
             continue
-        match = re.search(r"kaggle\\.com/(?:datasets/)?([^/]+/[^/?#]+)", str(url))
+        match = re.search(r"kaggle\.com/(?:datasets/)?([^/]+/[^/?#]+)", str(url))
         if not match:
             raise ValueError(f"Invalid Kaggle dataset URL for '{key}': {url}")
         slug = match.group(1).rstrip("/")
