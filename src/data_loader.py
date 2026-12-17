@@ -104,7 +104,7 @@ def scan_raw(raw_dir: Path, cfg: dict) -> tuple[list[dict], list[str]]:
                     continue
                 records.append(
                     {
-                        "path": image_path.relative_to(cfg["_root"]).as_posix(),
+                        "path": image_path.relative_to(raw_dir).as_posix(),
                         "abs_path": image_path,
                         "crop": crop_dir.name.lower(),
                         "label": label,
