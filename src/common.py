@@ -51,6 +51,9 @@ def path_from_key(cfg: dict, key: str) -> Path:
         return Path(cfg["_raw_dir"]).expanduser()
     if key == "raw_dir" and os.environ.get("PLANTNUTRIAI_RAW_DIR"):
         return Path(os.environ["PLANTNUTRIAI_RAW_DIR"]).expanduser()
+    if key == "raw_dir" and (os.environ.get("KAGGLE_DATASET_SLUG") or os.environ.get("KAGGLE_DATASET")):
+        from src.kaggle_data import dataset_cache_dir
+        return dataset_cache_dir(os.environ.get("KAGGLE_DATASET_SLUG") or os.environ["KAGGLE_DATASET"])
     return abs_path(cfg, cfg["paths"][key])
 
 
