@@ -88,10 +88,8 @@ def scan_raw(raw_dir: Path, cfg: dict, crop_override: str | None = None) -> tupl
             class_dirs.append((directory, label))
 
     if not class_dirs:
-        raise RuntimeError(
-            f"No recognised nutrient class folders found under {raw_dir}. "
-            "Expected class folders such as Healthy, Nitrogen, Phosphorus, Potassium, Iron, or Magnesium."
-        )
+        print(f"WARNING: no supported nutrient-class folders found in {raw_dir}; skipping this dataset.")
+        return records, [raw_dir.as_posix()]
 
     for class_dir, label in class_dirs:
         crop_name = crop_override.lower() if crop_override and crop_override.lower() != "multi_crop" else ""
@@ -241,7 +239,7 @@ def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = False) -> pd.Da
             "DUMMY DATA - DO NOT REPORT."
         )
         print(DUMMY_BANNER)
-    elif not raw_has_images(raw_dir):
+    elif not any(raw_has_images(root) for _crop, root in dataset_roots):
         if not allow_dummy:
             raise FileNotFoundError(
                 "No labelled leaf images found. Set KAGGLE_DATASET_SLUG=owner/dataset "
