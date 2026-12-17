@@ -3,6 +3,35 @@
 
 seed: 42
 
+# Public Kaggle sources. Dataset labels are filtered to the six supported classes below.
+# OLID-I is multi-crop; its crop identity is inferred from its folder names where possible.
+datasets:
+  banana:
+    url: "https://www.kaggle.com/datasets/warcoder/nutrient-deficient-banana-plant-leaves"
+    crop: banana
+    enabled: true
+  wheat:
+    url: "https://www.kaggle.com/datasets/jocelyndumlao/wheat-nitrogen-deficiency-and-leaf-rust-image"
+    crop: wheat
+    enabled: true
+  rice:
+    url: "https://www.kaggle.com/datasets/guy007/nutrientdeficiencysymptomsinrice"
+    crop: rice
+    enabled: true
+  olid_i_multi_crop:
+    url: "https://www.kaggle.com/datasets/raiaone/olid-i"
+    crop: null
+    enabled: true
+  early_nutrient_stress:
+    url: "https://www.kaggle.com/datasets/raiaone/early-nutrient-stress-detection-of-plants"
+    crop: multi_crop
+    enabled: true
+  groundnut:
+    url: null
+    crop: groundnut
+    enabled: false
+
+
 paths:
   raw_dir: data/raw
   processed_dir: data/processed
