@@ -29,8 +29,8 @@ def fetch_kaggle_dataset(slug: str) -> Path:
         api.dataset_download_files(slug, path=str(destination), unzip=True, quiet=False)
     except Exception as exc:
         raise RuntimeError(
-            "Kaggle download failed. Verify KAGGLE_DATASET_SLUG, KAGGLE_USERNAME, "
-            "KAGGLE_KEY, internet access and dataset permissions. Original error: " + str(exc)
+            "Kaggle download failed. Verify KAGGLE_DATASET_SLUG, KAGGLE_API_TOKEN "
+            "(or legacy KAGGLE_USERNAME/KAGGLE_KEY), internet access and dataset permissions. Original error: " + str(exc)
         ) from exc
     marker.write_text(slug + "\\n", encoding="utf-8")
     return destination
