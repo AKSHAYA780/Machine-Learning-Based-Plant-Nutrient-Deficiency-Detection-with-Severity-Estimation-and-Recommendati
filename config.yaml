@@ -87,6 +87,8 @@ class_aliases:
     - nitrogen
     - n_deficiency
     - n_def
+    - n_deficient
+    - nitrogen_deficient
     - ndeficiency
     - ndef
   Phosphorus:
@@ -94,12 +96,16 @@ class_aliases:
     - phosphorus
     - p_deficiency
     - p_def
+    - p_deficient
+    - phosphorus_deficient
     - pdeficiency
     - pdef
   Potassium:
     - potassium
     - k_deficiency
     - k_def
+    - k_deficient
+    - potassium_deficient
     - kdeficiency
     - kdef
   Iron:
