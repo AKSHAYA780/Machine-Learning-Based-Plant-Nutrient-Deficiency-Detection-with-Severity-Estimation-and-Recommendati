@@ -66,7 +66,7 @@ dataset/
     Magnesium/
 ```
 
-It also supports a dataset containing class folders directly under its root. Class folder names are matched using aliases in `config.yaml`. Unrecognised folders are skipped with warnings. The selected Kaggle dataset must contain labelled leaf images for the six classes; the exact dataset slug and its folder layout must be checked before claiming the full pipeline runs successfully.
+It also supports a dataset containing class folders directly under its root. Class folder names are matched using aliases in `config.yaml`. Unrecognised folders are skipped with warnings. The configured sources are banana, wheat, rice and EarlyNSD. Datasets contribute only folders that map to the six supported labels; disease/pest labels are ignored. The Banana source contains additional nutrient classes (boron, calcium, manganese, sulphur and zinc) which are intentionally excluded from the current six-class model. Wheat contributes healthy/control and nitrogen-deficiency labels; leaf rust is excluded. EarlyNSD contributes healthy, nitrogen and potassium classes. OLID-I is registered but disabled because its 57 classes include multi-label nutrient combinations and pest categories; a dedicated multi-label parser is needed before it can be used safely. Groundnut remains disabled because no verified nutrient-deficiency dataset has been selected. Actual folder structures and rice labels are validated at download time; do not treat a configured URL as proof that its labels are compatible.
 
 ### 4. Optional existing dataset folder
 
