@@ -74,7 +74,7 @@ def raw_has_images(raw_dir: Path) -> bool:
     return False
 
 
-def scan_raw(raw_dir: Path, cfg: dict) -> tuple[list[dict], list[str]]:
+def scan_raw(raw_dir: Path, cfg: dict, crop_override: str | None = None) -> tuple[list[dict], list[str]]:
     """Find canonical class folders recursively, supporting crop/class and class-only datasets."""
     records: list[dict] = []
     unmapped: list[str] = []
@@ -94,8 +94,20 @@ def scan_raw(raw_dir: Path, cfg: dict) -> tuple[list[dict], list[str]]:
         )
 
     for class_dir, label in class_dirs:
-        crop_dir = class_dir.parent
-        crop_name = crop_dir.name.lower() if crop_dir != raw_dir else "unspecified"
+        crop_name = crop_override.lower() if crop_override and crop_override.lower() != "multi_crop" else ""
+        if not crop_name:
+            known_crops = {"banana", "wheat", "rice", "tomato", "eggplant", "cucumber",
+                           "bitter_gourd", "snake_gourd", "ridge_gourd", "ash_gourd",
+                           "bottle_gourd", "coffee", "groundnut"}
+            for parent in class_dir.parents:
+                if parent == raw_dir:
+                    break
+                token = re.sub(r"[^a-z]+", "_", parent.name.lower()).strip("_")
+                if token in known_crops:
+                    crop_name = token
+                    break
+            if not crop_name:
+                crop_name = "unspecified"
         image_paths = sorted(
             path for path in class_dir.rglob("*")
             if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
@@ -106,7 +118,7 @@ def scan_raw(raw_dir: Path, cfg: dict) -> tuple[list[dict], list[str]]:
             continue
         for image_path in image_paths:
             records.append({
-                "path": image_path.relative_to(raw_dir).as_posix(),
+                "path": image_path.as_posix(),
                 "abs_path": image_path,
                 "crop": crop_name,
                 "label": label,
@@ -198,18 +210,28 @@ def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = False) -> pd.Da
     """Scan data/raw, optionally synthesise a dummy set, and write outputs/split.csv."""
     cfg = cfg or load_config()
     set_seed(int(cfg["seed"]))
-    raw_dir = path_from_key(cfg, "raw_dir")
     import os
-    kaggle_slug = os.environ.get("KAGGLE_DATASET_SLUG") or os.environ.get("KAGGLE_DATASET")
-    if kaggle_slug:
+    configured = cfg.get("datasets") or {}
+    env_slug = os.environ.get("KAGGLE_DATASET_SLUG") or os.environ.get("KAGGLE_DATASET")
+    dataset_roots: list[tuple[str | None, Path]] = []
+    if env_slug:
         from src.kaggle_data import fetch_kaggle_dataset
-        raw_dir = fetch_kaggle_dataset(kaggle_slug)
-        cfg["_raw_dir"] = str(raw_dir)
+        dataset_roots.append((None, fetch_kaggle_dataset(env_slug)))
         source = "kaggle"
-        detail = f"Dataset fetched through Kaggle API: {kaggle_slug}."
+        detail = f"Dataset fetched through Kaggle API: {env_slug}."
+    elif configured:
+        from src.kaggle_data import fetch_configured_datasets
+        fetched = fetch_configured_datasets(cfg)
+        dataset_roots = [(crop or None, root) for _key, crop, root in fetched]
+        source = "kaggle"
+        detail = "Multiple crop datasets fetched through Kaggle API: " + ", ".join(
+            str(root) for _crop, root in dataset_roots
+        )
     else:
+        dataset_roots.append((None, path_from_key(cfg, "raw_dir")))
         source = "real"
-        detail = f"Images loaded from {raw_dir.as_posix()}."
+        detail = f"Images loaded from {dataset_roots[0][1].as_posix()}."
+    raw_dir = dataset_roots[0][1]
     marker = raw_dir / "DUMMY_MARKER.txt"
 
     if marker.is_file():
@@ -235,7 +257,14 @@ def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = False) -> pd.Da
         print(DUMMY_BANNER)
 
     write_data_source(cfg, source, detail)
-    records, _unmapped = scan_raw(raw_dir, cfg)
+    records: list[dict] = []
+    for crop_override, dataset_root in dataset_roots:
+        if (dataset_root / "DUMMY_MARKER.txt").is_file():
+            continue
+        dataset_records, _unmapped = scan_raw(dataset_root, cfg, crop_override=crop_override)
+        for record in dataset_records:
+            record["dataset"] = dataset_root.name
+        records.extend(dataset_records)
     kept, skipped = drop_unreadable(records, cfg)
     if not kept:
         raise RuntimeError(
@@ -251,7 +280,7 @@ def prepare_dataset(cfg: dict | None = None, allow_dummy: bool = False) -> pd.Da
     split = stratified_split(frame, cfg)
     split_path = path_from_key(cfg, "split_csv")
     ensure_dir(split_path.parent)
-    columns = ["path", "crop", "label", "split", "class_folder"]
+    columns = ["path", "crop", "label", "split", "class_folder", "dataset"]
     split[columns].to_csv(split_path, index=False)
     print(f"\nWrote {split_path.as_posix()} ({len(split)} rows, source={source}).")
     return split
