@@ -111,15 +111,13 @@ def score_combination(
         cv_f1_mean = float(np.mean(f1_scores))
         cv_f1_std = float(np.std(f1_scores))
 
-    pipeline.fit(x_train, y_train)
-    predicted = pipeline.predict(x_test)
     return {
         "selector": selector_name,
         "classifier": classifier_name,
-        "test_accuracy": float(accuracy_score(y_test, predicted)),
-        "test_macro_precision": float(precision_score(y_test, predicted, average="macro", zero_division=0)),
-        "test_macro_recall": float(recall_score(y_test, predicted, average="macro", zero_division=0)),
-        "test_macro_f1": float(f1_score(y_test, predicted, average="macro", zero_division=0)),
+        "test_accuracy": float("nan"),
+        "test_macro_precision": float("nan"),
+        "test_macro_recall": float("nan"),
+        "test_macro_f1": float("nan"),
         "cv_accuracy_mean": cv_mean,
         "cv_accuracy_std": cv_std,
         "cv_macro_f1_mean": cv_f1_mean,
@@ -223,7 +221,7 @@ def run_training(cfg: dict | None = None) -> pd.DataFrame:
     print(f"Wrote {results_path.as_posix()}")
 
     best = choose_best(results)
-    # Refit with probability enabled so inference can report a confidence.
+    # Fit the CV-selected pipeline on train only, then evaluate the test split once.
     pipeline = build_pipeline(
         str(best["selector"]),
         str(best["classifier"]),
@@ -232,14 +230,25 @@ def run_training(cfg: dict | None = None) -> pd.DataFrame:
         svm_probability=True,
     )
     pipeline.fit(x_train, y_train)
+    test_predicted = pipeline.predict(x_test)
+    test_metrics = {
+        "test_accuracy": float(accuracy_score(y_test, test_predicted)),
+        "test_macro_precision": float(precision_score(y_test, test_predicted, average=\"macro\", zero_division=0)),
+        "test_macro_recall": float(recall_score(y_test, test_predicted, average=\"macro\", zero_division=0)),
+        "test_macro_f1": float(f1_score(y_test, test_predicted, average=\"macro\", zero_division=0)),
+    }
+    winner_mask = (
+        (results["selector"] == str(best["selector"])) &
+        (results["classifier"] == str(best["classifier"]))
+    )
+    for metric_name, metric_value in test_metrics.items():
+        results.loc[winner_mask, metric_name] = metric_value
+    results.to_csv(results_path, index=False)
     kept = selected_feature_names(pipeline, names)
     metrics = {
         "selector": str(best["selector"]),
         "classifier": str(best["classifier"]),
-        "test_accuracy": float(best["test_accuracy"]),
-        "test_macro_precision": float(best["test_macro_precision"]),
-        "test_macro_recall": float(best["test_macro_recall"]),
-        "test_macro_f1": float(best["test_macro_f1"]),
+        **test_metrics,
         "cv_accuracy_mean": float(best["cv_accuracy_mean"]) if pd.notna(best["cv_accuracy_mean"]) else None,
         "cv_accuracy_std": float(best["cv_accuracy_std"]) if pd.notna(best["cv_accuracy_std"]) else None,
         "cv_accuracy": str(best["cv_accuracy"]),
