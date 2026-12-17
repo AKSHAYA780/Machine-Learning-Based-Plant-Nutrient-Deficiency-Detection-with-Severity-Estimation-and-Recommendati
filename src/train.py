@@ -2,8 +2,7 @@
 
 The search reads the cached feature table and the stratified split. Each
 candidate is a StandardScaler -> selector -> classifier pipeline, so the scaler
-and the selector see training rows only. The winner is the highest test
-macro-F1, with mean cross-validated accuracy as the tie break.
+and the selector see training rows only. The winner is selected using training-only cross-validated macro-F1. The held-out test split is used only for final reporting.
 """
 
 from __future__ import annotations
@@ -87,6 +86,8 @@ def score_combination(
     if usable_folds < 2:
         cv_mean = float("nan")
         cv_std = float("nan")
+        cv_f1_mean = float("nan")
+        cv_f1_std = float("nan")
         print(
             f"WARNING: {selector_name}/{classifier_name} skipped CV "
             f"(smallest class has {usable_folds} training row(s))."
@@ -103,6 +104,12 @@ def score_combination(
         )
         cv_mean = float(np.mean(scores))
         cv_std = float(np.std(scores))
+        f1_scores = cross_val_score(
+            pipeline, x_train, y_train, cv=splitter,
+            scoring="f1_macro", n_jobs=1,
+        )
+        cv_f1_mean = float(np.mean(f1_scores))
+        cv_f1_std = float(np.std(f1_scores))
 
     pipeline.fit(x_train, y_train)
     predicted = pipeline.predict(x_test)
@@ -115,14 +122,22 @@ def score_combination(
         "test_macro_f1": float(f1_score(y_test, predicted, average="macro", zero_division=0)),
         "cv_accuracy_mean": cv_mean,
         "cv_accuracy_std": cv_std,
+        "cv_macro_f1_mean": cv_f1_mean,
+        "cv_macro_f1_std": cv_f1_std,
         "cv_folds": int(usable_folds if usable_folds >= 2 else 0),
     }
 
 
 def choose_best(results: pd.DataFrame) -> pd.Series:
-    """Highest test macro-F1, then highest mean CV accuracy."""
-    ordered = results.sort_values(
-        ["test_macro_f1", "cv_accuracy_mean"],
+    """Select the winner using training-only cross-validation, never test metrics."""
+    eligible = results.dropna(subset=["cv_macro_f1_mean"])
+    if eligible.empty:
+        raise RuntimeError(
+            "Model selection needs at least two training samples per class for "
+            "stratified cross-validation. Add real data or revise the split."
+        )
+    ordered = eligible.sort_values(
+        ["cv_macro_f1_mean", "cv_accuracy_mean"],
         ascending=[False, False],
         na_position="last",
     )
@@ -197,7 +212,7 @@ def run_training(cfg: dict | None = None) -> pd.DataFrame:
 
     results = pd.DataFrame(rows)
     results = results.sort_values(
-        ["test_macro_f1", "cv_accuracy_mean"],
+        ["cv_macro_f1_mean", "cv_accuracy_mean"],
         ascending=[False, False],
         na_position="last",
     ).reset_index(drop=True)
